@@ -1,0 +1,44 @@
+name: AIBTC Miner
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  mine:
+    name: Worker ${{ matrix.wallet_index }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 59
+
+    strategy:
+      fail-fast: false
+      matrix:
+        wallet_index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Cache Rust binary - mashi kaycompili kol run
+      - name: Cache Rust binary
+        id: cache-binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/aibtc-rust
+          key: aibtc-rust-${{ hashFiles('src/**', 'Cargo.toml', 'Cargo.lock') }}
+
+      - name: Install Rust
+        if: steps.cache-binary.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build (only if not cached)
+        if: steps.cache-binary.outputs.cache-hit != 'true'
+        run: |
+          cargo build --release
+          cp target/release/aibtc-rust ~/.cargo/bin/aibtc-rust
+
+      - name: Mine - Wallet ${{ matrix.wallet_index }}
+        run: |
+          ~/.cargo/bin/aibtc-rust \
+            "0xA58d8d289F3e68580Fa1eD34035625Bf6FF3dA05,0x94b387c8A2918eA15C397675451C0Bb516b19C89,0x5c777632d1EbaE8034490Ad489A97015f5bFcD27,0xcEA68B5051689Eda43aF65e020da37849Ae52d12,0xBDa3E0bD01820E3b1C085B2Add559627C14E4595,0x18121bc47172015D4Db7aBea4450F933CC6b27AD,0x05eF91dA97D3805d78463652f18203E8705a8eA2,0xdB4d92F529A5de6a3301e6174E8E7Ae14CCcb935,0x992e0BCf257722F14d13E3245A0d86b0e262D558,0x20F35f9E398ccA4A80059d93d7aF030a03201410,0xc7902c688EEE09a3084f869949d75B0f788e1122,0xE942cD11cf253A27a0d865F41dc86815D0BF7F9c,0xC484055ACB5eF9b569f2e5f9FE49054c8D168cED,0xcec011Dc17eD7Bb6Db147f8866209C0Ad2e93c8A,0x29B5eB2e685B00EB6D9893AcfBDd3d686905A83f" \
+            ${{ matrix.wallet_index }}
